@@ -30,7 +30,7 @@
 import { watchResult } from "./js/exam-engine.js";
 import { CANDO } from "./js/cando.js";
 import { resolveInstitution, renderBrand, currentInstitutionSlug, infoEmailFor } from "./js/institutions.js";
-import { routeCopy, routeCards } from "./js/routes.js";
+import { routeCopy, routeCards, PRICE_NOTE } from "./js/routes.js";
 
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -78,11 +78,7 @@ function routeCardHtml(key, card, recommended) {
     <ul>${li(card.facts)}</ul>
     ${card.startNote ? `<p class="route-start"><b>${esc(card.startNote)}</b></p>` : ""}
     <div class="route-sub">${esc(card.priceTitle || "Valor")}</div>${prices}
-    <div class="route-sub">Fechas</div>${card.datesNote
-      ? `<p class="route-datesnote"><b>${esc(card.datesNote)}</b></p>`
-      : card.dateGroups
-      ? card.dateGroups.map(g => `<div class="route-grp">${esc(g.title)}</div><dl class="route-dl">${dl(g.rows)}</dl>`).join("")
-      : `<dl class="route-dl">${dl(card.dates)}</dl>`}
+    <p class="route-pricenote">${esc(PRICE_NOTE)}</p>
     ${card.payNote ? `<div class="route-pay">💳 ${esc(card.payNote)}</div>` : ""}
   </div>`;
 }
