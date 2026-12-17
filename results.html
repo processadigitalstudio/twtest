@@ -31,6 +31,16 @@ import { watchResult } from "./js/exam-engine.js";
 import { CANDO } from "./js/cando.js";
 import { resolveInstitution, renderBrand, currentInstitutionSlug, infoEmailFor } from "./js/institutions.js";
 import { routeCopy, routeCards, PRICE_NOTE } from "./js/routes.js";
+// Versión anterior de la ruta (con fechas), congelada: los resultados publicados ANTES del cambio la siguen viendo igual.
+import { routeCopy as routeCopyV1, routeCards as routeCardsV1 } from "./js/routes-v1.js";
+
+// Los resultados publicados antes de este momento (quitar fechas / valores 2026) conservan la ruta anterior.
+// Para mover la fecha de corte, cambia solo esta línea.
+const ROUTE_V2_FROM = Date.parse("2026-12-16T09:37:00-05:00");
+function isLegacyRoute(r) {
+  const t = r && r.publishedAt && typeof r.publishedAt.toMillis === "function" ? r.publishedAt.toMillis() : null;
+  return t !== null && t < ROUTE_V2_FROM;   // sin fecha (recién publicado) = ruta nueva
+}
 
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -63,7 +73,7 @@ if (!sessionId) {
 
 
 // ---------- Ruta según el resultado ----------
-function routeCardHtml(key, card, recommended) {
+function routeCardHtml(key, card, recommended, legacy) {
   const li = (arr) => arr.map(x => `<li>${esc(x)}</li>`).join("");
   const dl = (rows) => rows.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("");
   const isMe = (lv) => lv === card.highlightPrice;
@@ -78,18 +88,24 @@ function routeCardHtml(key, card, recommended) {
     <ul>${li(card.facts)}</ul>
     ${card.startNote ? `<p class="route-start"><b>${esc(card.startNote)}</b></p>` : ""}
     <div class="route-sub">${esc(card.priceTitle || "Valor")}</div>${prices}
-    <p class="route-pricenote">${esc(PRICE_NOTE)}</p>
+    ${legacy
+      ? `<div class="route-sub">Fechas</div>${card.datesNote
+          ? `<p class="route-datesnote"><b>${esc(card.datesNote)}</b></p>`
+          : card.dateGroups
+          ? card.dateGroups.map(g => `<div class="route-grp">${esc(g.title)}</div><dl class="route-dl">${dl(g.rows)}</dl>`).join("")
+          : `<dl class="route-dl">${dl(card.dates)}</dl>`}`
+      : `<p class="route-pricenote">${esc(PRICE_NOTE)}</p>`}
     ${card.payNote ? `<div class="route-pay">💳 ${esc(card.payNote)}</div>` : ""}
   </div>`;
 }
 
-function routeSection(level, instSlug) {
-  const copy = routeCopy(instSlug);
+function routeSection(level, instSlug, legacy) {
+  const copy = (legacy ? routeCopyV1 : routeCopy)(instSlug);
   const plan = copy.byLevel[level] || copy.byLevel.A1;
-  const cards = routeCards(level, instSlug);
+  const cards = (legacy ? routeCardsV1 : routeCards)(level, instSlug);
   const chips = copy.steps.map((st, i) => `<div class="route-chip ${[].concat(plan.entry).includes(st.id) ? "here" : ""}"><span>${i + 1}</span><b>${esc(st.name)}</b><small>${esc(st.sub)}</small></div>`).join('<i class="route-arrow">›</i>');
-  const rec = plan.recommended.map(k => routeCardHtml(k, cards[k], true)).join("");
-  const others = plan.others.map(k => routeCardHtml(k, cards[k], false)).join("");
+  const rec = plan.recommended.map(k => routeCardHtml(k, cards[k], true, legacy)).join("");
+  const others = plan.others.map(k => routeCardHtml(k, cards[k], false, legacy)).join("");
   return `<div class="route-box">
     <div class="eyebrow">Tu ruta</div>
     <h3>${esc(plan.headline)}</h3>
@@ -146,7 +162,7 @@ function render(r) {
       <ul>${c.items.map(i => `<li>${esc("Llegar a " + i.charAt(0).toLowerCase() + i.slice(1))}</li>`).join("")}</ul>
     </div>
 
-    ${routeSection(r.level, inst.slug || (r.institution || "").toLowerCase())}
+    ${routeSection(r.level, inst.slug || (r.institution || "").toLowerCase(), isLegacyRoute(r))}
 
     ${emailNotice()}
 
